@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f2e6">
+  <meta name="score-endpoint" content="">
+  <title>O enigma do rio</title>
+  <style>
+    :root { color-scheme: light; --ink: #203d33; --muted: #4c6254; --cream: #f7f2e6; --line: #d6d8c2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--cream); color: var(--ink); font: 1rem/1.45 system-ui, sans-serif; }
+    button { font: inherit; }
+    button:focus-visible { outline: 3px solid #984229; outline-offset: 3px; }
+    main { width: min(100% - 2rem, 980px); margin: 0 auto; padding: clamp(1.5rem, 5vw, 3.6rem) 0 2rem; }
+    header { display: flex; align-items: end; justify-content: space-between; gap: .65rem 1rem; flex-wrap: wrap; margin-bottom: 1.45rem; }
+    h1 { margin: 0; font: bold clamp(2.55rem, 7vw, 5rem)/1 Georgia, serif; letter-spacing: -.06em; }
+    header p { color: var(--muted); margin: .85rem 0 0; max-width: 62ch; }
+    header p + p { margin-top: .5rem; }
+    #count { margin: 0; padding: .45rem .85rem; border: 1px solid var(--line); border-radius: 99px; font-size: .85rem; white-space: nowrap; }
+    .board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr); min-height: 330px; border: 1px solid #bacba9; border-radius: 1.5rem; overflow: hidden; box-shadow: 0 12px 30px #29433813; }
+    .bank { padding: clamp(.45rem, 2.6vw, 1.6rem); background: linear-gradient(160deg, #e4ebcf, #cfdcb6); min-width: 0; }
+    .bank:last-child { background: linear-gradient(225deg, #e4ebcf, #cfdcb6); }
+    h2 { margin: 0 0 .85rem; font: bold clamp(.95rem, 2.65vw, 1.4rem)/1.15 Georgia, serif; }
+    .cards { display: grid; gap: .5rem; }
+    .token { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 3.25rem; padding: .4rem .6rem; text-align: left; border: 1px solid #9fae87; border-radius: .7rem; background: #fffcf3; color: var(--ink); font-weight: 700; cursor: pointer; }
+    .token:disabled { background: #e8ecd9; color: #485a46; cursor: default; }
+    .token:not(:disabled):hover { border-color: #486c49; background: #fff; }
+    .token[aria-pressed="true"], .token[aria-pressed="true"]:hover { border-color: #355c4a; background: #d9edcf; box-shadow: inset 0 0 0 1px #355c4a; }
+    .emoji { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; font-size: 1.45rem; line-height: 1.15; }
+    .river { position: relative; display: grid; align-content: center; min-width: 0; isolation: isolate; border-inline: .2rem solid #8db4a1; background: repeating-radial-gradient(ellipse at 18% 23%, #ffffff23 0 1px, transparent 2px 17px, #235d6812 18px 19px, transparent 20px 37px), linear-gradient(120deg, #86c7d1, #559baf); }
+    .river::before, .river::after { content: ""; position: absolute; width: 36%; height: 13%; border: 2px solid #edffff85; border-color: #edffff85 transparent transparent; border-radius: 50%; z-index: -1; }
+    .river::before { top: 22%; left: 9%; }
+    .river::after { bottom: 12%; right: 10%; }
+    .boat { position: relative; left: 4%; width: min(76%, 152px); padding: .5rem .4rem .65rem; border: 2px solid #683c2c; border-bottom-width: .42rem; border-radius: 25% 25% 46% 46% / 22% 22% 60% 60%; background: #a8603d; color: #fff8e9; box-shadow: 0 .4rem .2rem #184a5652; font-size: .75rem; font-weight: 700; text-align: center; transition: left .35s ease, transform .35s ease; }
+    .boat[data-side="1"] { left: 96%; transform: translateX(-100%); }
+    .seats { display: flex; justify-content: center; gap: .2rem; margin: .1rem 0 .28rem; }
+    .seat { display: grid; place-items: center; width: 2.4rem; min-width: 0; height: 2.2rem; border-radius: .45rem; background: #f7d8a9; color: #553729; }
+    .seat:empty::after { content: "·"; font-size: 1.1rem; }
+    .controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .7rem 1.2rem; padding: 1.1rem 0 .9rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+    .control { min-height: 2.8rem; padding: .55rem .9rem; border: 1px solid #aeb8a5; border-radius: .6rem; background: transparent; color: var(--ink); font-weight: 650; cursor: pointer; }
+    .control:hover:not(:disabled) { background: #e8eddd; }
+    .control:disabled { opacity: .55; cursor: default; }
+    .primary { color: #fff; background: #225546; border-color: #225546; }
+    .primary:hover:not(:disabled) { background: #183f35; }
+    #status { margin: 0; color: var(--muted); font-weight: 650; }
+    #status[data-state="lost"] { color: #932f20; }
+    #status[data-state="won"] { color: #225546; }
+    .result { background: #e4ebcf; border: 1px solid #bacba9; border-radius: .85rem; margin: 0 0 .9rem; padding: .8rem 1rem; }
+    .result dl { display: flex; flex-wrap: wrap; gap: .65rem 2.5rem; margin: 0; }
+    .result dt { color: var(--muted); font-size: .85rem; }
+    .result dd { font-size: 1.25rem; font-weight: 750; margin: 0; }
+    .player-form { margin-bottom: 1.15rem; }
+    .player-form label { display: block; font-weight: 750; margin-bottom: .35rem; }
+    .player-form input { min-width: 0; width: min(100%, 19rem); padding: .55rem .75rem; border: 1px solid #aeb8a5; border-radius: .6rem; background: #fffcf3; color: var(--ink); font: inherit; }
+    .player-form p, .ranking p { margin: .5rem 0 0; color: var(--muted); font-size: .88rem; }
+    .ranking { margin-top: 1.5rem; padding: 1rem; border: 1px solid var(--line); border-radius: .85rem; background: #fffcf3; }
+    .ranking h2 { margin-bottom: .4rem; }
+    table { border-collapse: collapse; margin-top: .6rem; width: 100%; font-size: .9rem; }
+    th, td { padding: .48rem .35rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; text-align: left; }
+    th:last-child, td:last-child { text-align: right; }
+    td:nth-child(3) { white-space: nowrap; }
+    tr:first-child td:first-child { font-weight: 750; }
+    #retry { margin-top: .55rem; }
+    details { border-top: 1px solid var(--line); padding-top: .85rem; color: var(--muted); }
+    summary { width: fit-content; cursor: pointer; font-weight: 650; color: var(--ink); }
+    details p { margin: .5rem 0 0; }
+    @media (max-width: 520px) {
+      .board { min-height: 292px; border-radius: 1rem; grid-template-columns: minmax(0, 1fr) minmax(0, .95fr) minmax(0, 1fr); }
+      .token { gap: .2rem; padding: .35rem .28rem; font-size: .78rem; }
+      .token .emoji { font-size: 1.13rem; }
+      .boat { padding-inline: .18rem; width: min(91%, 118px); }
+      .seat { height: 1.7rem; }
+      .seat.emoji { font-size: 1.1rem; }
+    }
+    @media (prefers-reduced-motion: reduce) { .boat { transition: none; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>O enigma do rio</h1>
+        <p>Um pastor precisa levar um lobo, uma ovelha e um feixe de capim para a outra margem. O bote leva apenas o pastor e mais um por vez.</p>
+        <p>Sem o pastor por perto, o lobo come a ovelha, e a ovelha come o capim. <strong>Como levar todos em segurança?</strong></p>
+      </div>
+      <p id="count">0 travessias</p>
+    </header>
+    <form id="player-form" class="player-form">
+      <label for="player">Nome ou apelido</label>
+      <div class="actions">
+        <input id="player" name="player" type="text" required maxlength="32" autocomplete="off" aria-describedby="player-note">
+        <button type="submit" class="control primary" id="start">Começar partida</button>
+      </div>
+      <p id="player-note">O resultado entra no placar deste navegador.</p>
+    </form>
+    <section class="board" aria-label="Tabuleiro da travessia">
+      <section class="bank" aria-labelledby="start-heading">
+        <h2 id="start-heading">Margem inicial</h2>
+        <div class="cards" id="start-bank"></div>
+      </section>
+      <div class="river">
+        <div class="boat" id="boat" data-side="0" role="img" aria-label="Bote com o pastor, na margem inicial">
+          <div class="seats" aria-hidden="true">
+            <span class="seat emoji">🧑‍🌾</span>
+            <span class="seat emoji" id="passenger"></span>
+          </div>
+          Bote
+        </div>
+      </div>
+      <section class="bank" aria-labelledby="end-heading">
+        <h2 id="end-heading">Outra margem</h2>
+        <div class="cards" id="end-bank"></div>
+      </section>
+    </section>
+    <div class="controls">
+      <div class="actions">
+        <button type="button" class="control primary" id="cross">Atravessar sozinho</button>
+        <button type="button" class="control" id="undo" disabled>Desfazer</button>
+        <button type="button" class="control" id="reset">Recomeçar</button>
+      </div>
+      <p id="status" role="status" aria-live="polite">Escolha quem vai no bote com o pastor.</p>
+    </div>
+    <section class="result" id="result" aria-label="Resultado da partida" hidden>
+      <dl>
+        <div><dt>Tempo de resolução</dt><dd id="elapsed"></dd></div>
+        <div><dt>Tentativas</dt><dd id="attempts"></dd></div>
+      </dl>
+    </section>
+    <details>
+      <summary>Como jogar</summary>
+      <p>O pastor pode atravessar sozinho ou levar um passageiro. Clique no passageiro para selecioná-lo e depois em Atravessar. Clique nele de novo para desmarcar.</p>
+    </details>
+    <section class="ranking" aria-labelledby="ranking-heading">
+      <h2 id="ranking-heading">Quadro de classificação</h2>
+      <p>Melhor tempo por jogador. Menos tentativas desempata.</p>
+      <p id="ranking-note" role="status"></p>
+      <button type="button" class="control" id="retry" hidden>Tentar salvar novamente</button>
+      <table id="ranking-table" hidden>
+        <thead><tr><th scope="col">Pos.</th><th scope="col">Jogador</th><th scope="col">Tempo</th><th scope="col">Tentativas</th></tr></thead>
+        <tbody id="ranking-body"></tbody>
+      </table>
+    </section>
+  </main>
+  <script>
+    const items = [
+      { name: "Lobo", icon: "🐺", withName: "o lobo" },
+      { name: "Ovelha", icon: "🐑", withName: "a ovelha" },
+      { name: "Capim", icon: "🌿", withName: "o capim" }
+    ];
+
+    const banks = [document.querySelector("#start-bank"), document.querySelector("#end-bank")];
+    const boat = document.querySelector("#boat");
+    const passenger = document.querySelector("#passenger");
+    const count = document.querySelector("#count");
+    const status = document.querySelector("#status");
+    const cross = document.querySelector("#cross");
+    const undo = document.querySelector("#undo");
+    const reset = document.querySelector("#reset");
+    const result = document.querySelector("#result");
+    const elapsed = document.querySelector("#elapsed");
+    const attempts = document.querySelector("#attempts");
+    const form = document.querySelector("#player-form");
+    const playerInput = document.querySelector("#player");
+    const start = document.querySelector("#start");
+    const boardTable = document.querySelector("#ranking-table");
+    const rankingBody = document.querySelector("#ranking-body");
+    const rankingNote = document.querySelector("#ranking-note");
+    const retry = document.querySelector("#retry");
+    const scoreEndpoint = document.querySelector('meta[name="score-endpoint"]').content;
+    const storageKey = "enigma-do-rio-scores-v1";
+    const history = [];
+    const startingState = { side: 0, positions: [0, 0, 0] };
+    let state = startingState;
+    let selected = null;
+    let player = "";
+    let startedAt = 0;
+    let previousAttempts = 0;
+    let attemptInProgress = false;
+    let scores = [];
+    let pendingScore = null;
+    let saving = false;
+
+    const tokens = items.map(({ name, icon }, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "token";
+      const emoji = document.createElement("span");
+      emoji.className = "emoji";
+      emoji.setAttribute("aria-hidden", "true");
+      emoji.textContent = icon;
+      button.append(emoji, name);
+      button.addEventListener("click", () => {
+        selected = selected === index ? null : index;
+        render();
+      });
+      return button;
+    });
+
+    function getOutcome() {
+      const [wolf, sheep, grass] = state.positions;
+      if (sheep !== state.side && sheep === wolf) return { loss: "O lobo ficou sozinho com a ovelha." };
+      if (sheep !== state.side && sheep === grass) return { loss: "A ovelha ficou sozinha com o capim." };
+      return { won: state.side === 1 && state.positions.every(side => side === 1) };
+    }
+
+    function formatTime(milliseconds) {
+      const tenths = Math.floor(milliseconds / 100);
+      const minutes = Math.floor(tenths / 600);
+      const seconds = String(Math.floor(tenths / 10) % 60).padStart(2, "0");
+      return minutes + ":" + seconds + "," + tenths % 10;
+    }
+
+    function compareScores(first, second) {
+      return first.milliseconds - second.milliseconds || first.attempts - second.attempts;
+    }
+
+    function readScores() {
+      try {
+        const stored = JSON.parse(localStorage.getItem(storageKey));
+        if (Array.isArray(stored)) return stored.filter(validScore);
+      } catch {
+        // The game still works when browser storage is unavailable.
+      }
+      return scores;
+    }
+
+    function validScore(score) {
+      return score && typeof score.name === "string" && Number.isInteger(score.milliseconds) &&
+        score.milliseconds >= 0 && Number.isInteger(score.attempts) && score.attempts > 0;
+    }
+
+    function renderRanking() {
+      rankingBody.replaceChildren();
+      const ordered = [...scores].sort((a, b) => compareScores(a, b) || a.name.localeCompare(b.name, "pt-BR"));
+      ordered.forEach((score, index) => {
+        const row = document.createElement("tr");
+        for (const value of [index + 1, score.name, formatTime(score.milliseconds), score.attempts]) {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.append(cell);
+        }
+        rankingBody.append(row);
+      });
+      boardTable.hidden = !ordered.length;
+      if (!pendingScore) rankingNote.textContent = ordered.length ? "" : "Nenhuma partida concluída ainda.";
+    }
+
+    async function saveScore(score) {
+      if (!scoreEndpoint) {
+        const playerKey = score.name.toLocaleLowerCase("pt-BR");
+        scores = readScores();
+        const index = scores.findIndex(entry => entry.name.toLocaleLowerCase("pt-BR") === playerKey);
+        if (index === -1) scores.push(score);
+        else if (compareScores(score, scores[index]) < 0) scores[index] = score;
+        renderRanking();
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(scores));
+        } catch {
+          rankingNote.textContent = "O navegador só conseguiu guardar o placar enquanto esta página estiver aberta.";
+        }
+        return;
+      }
+
+      pendingScore = score;
+      saving = true;
+      start.disabled = true;
+      reset.disabled = true;
+      retry.hidden = true;
+      rankingNote.textContent = "Salvando resultado…";
+      try {
+        const response = await fetch(scoreEndpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(score),
+          signal: AbortSignal.timeout(5000)
+        });
+        if (!response.ok) throw new Error("Falha ao salvar");
+        scores = (await response.json()).filter(validScore);
+        pendingScore = null;
+        renderRanking();
+      } catch {
+        rankingNote.textContent = "O placar está indisponível. Você pode tentar salvar novamente.";
+        retry.hidden = false;
+      } finally {
+        saving = false;
+        start.disabled = false;
+        reset.disabled = false;
+      }
+    }
+
+    function finishMatch() {
+      const score = { name: player, milliseconds: Math.floor(performance.now() - startedAt), attempts: previousAttempts + 1 };
+      elapsed.textContent = formatTime(score.milliseconds);
+      attempts.textContent = score.attempts;
+      saveScore(score);
+    }
+
+    function render() {
+      const { loss, won } = getOutcome();
+      const halted = !player || Boolean(loss || won);
+      tokens.forEach((token, index) => {
+        const side = state.positions[index];
+        if (token.parentElement !== banks[side]) banks[side].append(token);
+        token.disabled = halted || side !== state.side;
+        token.setAttribute("aria-pressed", String(index === selected));
+      });
+
+      boat.dataset.side = state.side;
+      const shore = state.side === 0 ? "na margem inicial" : "na outra margem";
+      const companion = selected === null ? "" : " e " + items[selected].withName;
+      boat.setAttribute("aria-label", "Bote com o pastor" + companion + ", " + shore);
+      passenger.textContent = selected === null ? "" : items[selected].icon;
+      count.textContent = history.length === 1 ? "1 travessia" : history.length + " travessias";
+
+      cross.disabled = halted;
+      cross.textContent = selected === null ? "Atravessar sozinho" : "Levar " + items[selected].withName;
+      undo.disabled = won || history.length === 0;
+      reset.disabled = !player || saving;
+      reset.textContent = won ? "Nova partida" : "Recomeçar";
+      status.dataset.state = loss ? "lost" : won ? "won" : "playing";
+      result.hidden = !won;
+      if (!player) {
+        status.textContent = "Digite seu nome para começar.";
+      } else if (loss) {
+        status.textContent = loss + " Desfaça a última travessia para tentar de novo.";
+      } else if (won) {
+        status.textContent = "Você conseguiu! Tempo de resolução: " + elapsed.textContent + ". Tentativas: " + attempts.textContent + ".";
+      } else if (selected !== null) {
+        status.textContent = items[selected].name + " a bordo.";
+      } else {
+        status.textContent = history.length ? "O pastor está " + shore + "." : "Escolha quem vai no bote com o pastor.";
+      }
+    }
+
+    cross.addEventListener("click", () => {
+      attemptInProgress = true;
+      history.push(state);
+      const side = 1 - state.side;
+      const positions = state.positions.map((position, index) => index === selected ? side : position);
+      state = { side, positions };
+      selected = null;
+      const { loss, won } = getOutcome();
+      if (loss) {
+        previousAttempts += 1;
+        attemptInProgress = false;
+      }
+      if (won) finishMatch();
+      render();
+      if (cross.disabled) (won ? reset : undo).focus();
+    });
+
+    undo.addEventListener("click", () => {
+      state = history.pop();
+      selected = null;
+      render();
+      cross.focus();
+    });
+
+    reset.addEventListener("click", () => {
+      if (getOutcome().won) {
+        beginMatch();
+      } else if (attemptInProgress) {
+        previousAttempts += 1;
+      }
+      attemptInProgress = false;
+      history.length = 0;
+      state = startingState;
+      selected = null;
+      render();
+      cross.focus();
+    });
+
+    function beginMatch() {
+      startedAt = performance.now();
+      previousAttempts = 0;
+      attemptInProgress = false;
+      history.length = 0;
+      state = startingState;
+      selected = null;
+    }
+
+    playerInput.addEventListener("input", () => playerInput.setCustomValidity(""));
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const name = playerInput.value.normalize("NFC").trim().replace(/\s+/g, " ");
+      if (!name || name.length > 32) {
+        playerInput.setCustomValidity("Informe um nome de 1 a 32 caracteres.");
+        playerInput.reportValidity();
+        return;
+      }
+      player = name;
+      beginMatch();
+      render();
+      cross.focus();
+    });
+    retry.addEventListener("click", () => saveScore(pendingScore));
+
+    if (scoreEndpoint) {
+      document.querySelector("#player-note").textContent = "O nome e o resultado aparecem no placar compartilhado.";
+      rankingNote.textContent = "Carregando classificação…";
+      fetch(scoreEndpoint, { signal: AbortSignal.timeout(5000) }).then(response => {
+        if (!response.ok) throw new Error("Falha ao carregar");
+        return response.json();
+      }).then(entries => {
+        if (!saving && !pendingScore) {
+          scores = entries.filter(validScore);
+          renderRanking();
+        }
+      }).catch(() => {
+        if (!saving && !pendingScore) rankingNote.textContent = "O placar está indisponível no momento.";
+      });
+    } else {
+      scores = readScores();
+      renderRanking();
+      window.addEventListener("storage", event => {
+        if (event.key === storageKey) {
+          scores = readScores();
+          renderRanking();
+        }
+      });
+    }
+    render();
+  </script>
+</body>
+</html>
