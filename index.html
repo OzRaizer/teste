@@ -2,426 +2,214 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f2e6">
-  <meta name="score-endpoint" content="">
-  <title>O enigma do rio</title>
-  <style>
-    :root { color-scheme: light; --ink: #203d33; --muted: #4c6254; --cream: #f7f2e6; --line: #d6d8c2; }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: var(--cream); color: var(--ink); font: 1rem/1.45 system-ui, sans-serif; }
-    button { font: inherit; }
-    button:focus-visible { outline: 3px solid #984229; outline-offset: 3px; }
-    main { width: min(100% - 2rem, 980px); margin: 0 auto; padding: clamp(1.5rem, 5vw, 3.6rem) 0 2rem; }
-    header { display: flex; align-items: end; justify-content: space-between; gap: .65rem 1rem; flex-wrap: wrap; margin-bottom: 1.45rem; }
-    h1 { margin: 0; font: bold clamp(2.55rem, 7vw, 5rem)/1 Georgia, serif; letter-spacing: -.06em; }
-    header p { color: var(--muted); margin: .85rem 0 0; max-width: 62ch; }
-    header p + p { margin-top: .5rem; }
-    #count { margin: 0; padding: .45rem .85rem; border: 1px solid var(--line); border-radius: 99px; font-size: .85rem; white-space: nowrap; }
-    .board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr); min-height: 330px; border: 1px solid #bacba9; border-radius: 1.5rem; overflow: hidden; box-shadow: 0 12px 30px #29433813; }
-    .bank { padding: clamp(.45rem, 2.6vw, 1.6rem); background: linear-gradient(160deg, #e4ebcf, #cfdcb6); min-width: 0; }
-    .bank:last-child { background: linear-gradient(225deg, #e4ebcf, #cfdcb6); }
-    h2 { margin: 0 0 .85rem; font: bold clamp(.95rem, 2.65vw, 1.4rem)/1.15 Georgia, serif; }
-    .cards { display: grid; gap: .5rem; }
-    .token { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 3.25rem; padding: .4rem .6rem; text-align: left; border: 1px solid #9fae87; border-radius: .7rem; background: #fffcf3; color: var(--ink); font-weight: 700; cursor: pointer; }
-    .token:disabled { background: #e8ecd9; color: #485a46; cursor: default; }
-    .token:not(:disabled):hover { border-color: #486c49; background: #fff; }
-    .token[aria-pressed="true"], .token[aria-pressed="true"]:hover { border-color: #355c4a; background: #d9edcf; box-shadow: inset 0 0 0 1px #355c4a; }
-    .emoji { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; font-size: 1.45rem; line-height: 1.15; }
-    .river { position: relative; display: grid; align-content: center; min-width: 0; isolation: isolate; border-inline: .2rem solid #8db4a1; background: repeating-radial-gradient(ellipse at 18% 23%, #ffffff23 0 1px, transparent 2px 17px, #235d6812 18px 19px, transparent 20px 37px), linear-gradient(120deg, #86c7d1, #559baf); }
-    .river::before, .river::after { content: ""; position: absolute; width: 36%; height: 13%; border: 2px solid #edffff85; border-color: #edffff85 transparent transparent; border-radius: 50%; z-index: -1; }
-    .river::before { top: 22%; left: 9%; }
-    .river::after { bottom: 12%; right: 10%; }
-    .boat { position: relative; left: 4%; width: min(76%, 152px); padding: .5rem .4rem .65rem; border: 2px solid #683c2c; border-bottom-width: .42rem; border-radius: 25% 25% 46% 46% / 22% 22% 60% 60%; background: #a8603d; color: #fff8e9; box-shadow: 0 .4rem .2rem #184a5652; font-size: .75rem; font-weight: 700; text-align: center; transition: left .35s ease, transform .35s ease; }
-    .boat[data-side="1"] { left: 96%; transform: translateX(-100%); }
-    .seats { display: flex; justify-content: center; gap: .2rem; margin: .1rem 0 .28rem; }
-    .seat { display: grid; place-items: center; width: 2.4rem; min-width: 0; height: 2.2rem; border-radius: .45rem; background: #f7d8a9; color: #553729; }
-    .seat:empty::after { content: "·"; font-size: 1.1rem; }
-    .controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .7rem 1.2rem; padding: 1.1rem 0 .9rem; }
-    .actions { display: flex; flex-wrap: wrap; gap: .55rem; }
-    .control { min-height: 2.8rem; padding: .55rem .9rem; border: 1px solid #aeb8a5; border-radius: .6rem; background: transparent; color: var(--ink); font-weight: 650; cursor: pointer; }
-    .control:hover:not(:disabled) { background: #e8eddd; }
-    .control:disabled { opacity: .55; cursor: default; }
-    .primary { color: #fff; background: #225546; border-color: #225546; }
-    .primary:hover:not(:disabled) { background: #183f35; }
-    #status { margin: 0; color: var(--muted); font-weight: 650; }
-    #status[data-state="lost"] { color: #932f20; }
-    #status[data-state="won"] { color: #225546; }
-    .result { background: #e4ebcf; border: 1px solid #bacba9; border-radius: .85rem; margin: 0 0 .9rem; padding: .8rem 1rem; }
-    .result dl { display: flex; flex-wrap: wrap; gap: .65rem 2.5rem; margin: 0; }
-    .result dt { color: var(--muted); font-size: .85rem; }
-    .result dd { font-size: 1.25rem; font-weight: 750; margin: 0; }
-    .player-form { margin-bottom: 1.15rem; }
-    .player-form label { display: block; font-weight: 750; margin-bottom: .35rem; }
-    .player-form input { min-width: 0; width: min(100%, 19rem); padding: .55rem .75rem; border: 1px solid #aeb8a5; border-radius: .6rem; background: #fffcf3; color: var(--ink); font: inherit; }
-    .player-form p, .ranking p { margin: .5rem 0 0; color: var(--muted); font-size: .88rem; }
-    .ranking { margin-top: 1.5rem; padding: 1rem; border: 1px solid var(--line); border-radius: .85rem; background: #fffcf3; }
-    .ranking h2 { margin-bottom: .4rem; }
-    table { border-collapse: collapse; margin-top: .6rem; width: 100%; font-size: .9rem; }
-    th, td { padding: .48rem .35rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; text-align: left; }
-    th:last-child, td:last-child { text-align: right; }
-    td:nth-child(3) { white-space: nowrap; }
-    tr:first-child td:first-child { font-weight: 750; }
-    #retry { margin-top: .55rem; }
-    details { border-top: 1px solid var(--line); padding-top: .85rem; color: var(--muted); }
-    summary { width: fit-content; cursor: pointer; font-weight: 650; color: var(--ink); }
-    details p { margin: .5rem 0 0; }
-    @media (max-width: 520px) {
-      .board { min-height: 292px; border-radius: 1rem; grid-template-columns: minmax(0, 1fr) minmax(0, .95fr) minmax(0, 1fr); }
-      .token { gap: .2rem; padding: .35rem .28rem; font-size: .78rem; }
-      .token .emoji { font-size: 1.13rem; }
-      .boat { padding-inline: .18rem; width: min(91%, 118px); }
-      .seat { height: 1.7rem; }
-      .seat.emoji { font-size: 1.1rem; }
-    }
-    @media (prefers-reduced-motion: reduce) { .boat { transition: none; } }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101d20">
+  <meta name="description" content="Um conto interativo de lógica. Atravesse o rio com o pastor, o lobo, a ovelha e o capim.">
+  <title>O Enigma do Rio</title>
+  <link rel="preload" href="assets/river.webp" as="image">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="game.mjs"></script>
 </head>
 <body>
-  <main>
-    <header>
-      <div>
-        <h1>O enigma do rio</h1>
-        <p>Um pastor precisa levar um lobo, uma ovelha e um feixe de capim para a outra margem. O bote leva apenas o pastor e mais um por vez.</p>
-        <p>Sem o pastor por perto, o lobo come a ovelha, e a ovelha come o capim. <strong>Como levar todos em segurança?</strong></p>
-      </div>
-      <p id="count">0 travessias</p>
-    </header>
-    <form id="player-form" class="player-form">
-      <label for="player">Nome ou apelido</label>
-      <div class="actions">
-        <input id="player" name="player" type="text" required maxlength="32" autocomplete="off" aria-describedby="player-note">
-        <button type="submit" class="control primary" id="start">Começar partida</button>
-      </div>
-      <p id="player-note">O resultado entra no placar deste navegador.</p>
-    </form>
-    <section class="board" aria-label="Tabuleiro da travessia">
-      <section class="bank" aria-labelledby="start-heading">
-        <h2 id="start-heading">Margem inicial</h2>
-        <div class="cards" id="start-bank"></div>
-      </section>
-      <div class="river">
-        <div class="boat" id="boat" data-side="0" role="img" aria-label="Bote com o pastor, na margem inicial">
-          <div class="seats" aria-hidden="true">
-            <span class="seat emoji">🧑‍🌾</span>
-            <span class="seat emoji" id="passenger"></span>
+  <a class="skip" href="#main">Pular para o conteúdo</a>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <button class="brand" type="button" data-view="home" aria-label="O Enigma do Rio, início">
+        <span class="brand-mark" aria-hidden="true">≈</span><span>Enigma do Rio</span>
+      </button>
+      <nav aria-label="Menu principal">
+        <button type="button" data-view="home" aria-current="page">Jogar</button>
+        <button type="button" data-view="story">História</button>
+        <button type="button" data-view="ranking">Classificação</button>
+      </nav>
+      <button type="button" class="settings-button" id="open-settings" aria-label="Abrir configurações" title="Configurações"><span aria-hidden="true">⚙︎</span></button>
+    </div>
+  </header>
+
+  <main class="shell" id="main" tabindex="-1">
+    <section id="home" aria-labelledby="home-title">
+      <div class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Um conto de lógica</p>
+          <h1 id="home-title" tabindex="-1">O Enigma<br>do Rio<span>.</span></h1>
+          <p>Um pastor, três companheiros e um bote de dois lugares. Você consegue levar todos para a outra margem?</p>
+          <div class="button-row">
+            <button type="button" class="button gold" data-mode="adventure">Começar aventura</button>
+            <button type="button" class="button outline" data-view="story">Ver história</button>
           </div>
-          Bote
+        </div>
+        <div class="hero-characters" aria-hidden="true">
+          <img class="hero-grass" src="assets/grass.webp" alt="" width="190" height="190">
+          <img class="hero-wolf" src="assets/wolf.webp" alt="" width="256" height="256">
+          <img class="hero-shepherd" src="assets/shepherd.webp" alt="" width="300" height="300">
+          <img class="hero-sheep" src="assets/sheep.webp" alt="" width="235" height="235">
         </div>
       </div>
-      <section class="bank" aria-labelledby="end-heading">
-        <h2 id="end-heading">Outra margem</h2>
-        <div class="cards" id="end-bank"></div>
+      <div class="section-heading">
+        <h2>Modos de jogo</h2>
+        <button type="button" class="text-button" id="open-help">Como jogar</button>
+      </div>
+      <div class="modes">
+        <button type="button" class="mode-card" data-mode="adventure">
+          <img src="assets/sheep.webp" width="64" height="64" alt="">
+          <span><strong>Aventura</strong><small>O enigma clássico, com dicas e sem pressa.</small></span>
+          <span class="card-arrow" aria-hidden="true">›</span>
+        </button>
+        <button type="button" class="mode-card" data-mode="race">
+          <img src="assets/wolf.webp" width="64" height="64" alt="">
+          <span><strong>Contra o tempo</strong><small>Faça seu melhor tempo. Cada erro conta.</small></span>
+          <span class="card-arrow" aria-hidden="true">›</span>
+        </button>
+        <button type="button" class="mode-card" data-mode="daily">
+          <img src="assets/grass.webp" width="64" height="64" alt="">
+          <span><strong>Desafio diário</strong><small>Uma nova disposição a cada dia.</small></span>
+          <span class="card-arrow" aria-hidden="true">›</span>
+        </button>
+      </div>
+    </section>
+
+    <section id="story" aria-labelledby="story-title" hidden>
+      <div class="view-heading">
+        <p class="eyebrow">Prólogo</p>
+        <h1 id="story-title" tabindex="-1">À beira do rio</h1>
+      </div>
+      <div class="story-panel panel">
+        <div class="story-stage scene-0" aria-hidden="true">
+          <div class="story-glow"></div>
+          <div class="story-boat boat-shape"></div>
+          <img class="story-shepherd" src="assets/shepherd.webp" alt="">
+          <img class="story-wolf" src="assets/wolf.webp" alt="">
+          <img class="story-sheep" src="assets/sheep.webp" alt="">
+          <img class="story-grass" src="assets/grass.webp" alt="">
+        </div>
+        <div class="story-caption">
+          <div class="story-pages" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div id="story-text" aria-live="polite" aria-atomic="true"><h2 id="chapter-title"></h2><p id="chapter-copy"></p></div>
+          <div class="button-row story-controls">
+            <button type="button" class="button outline" id="story-back">Voltar</button>
+            <button type="button" class="button gold" id="story-next">Continuar</button>
+            <button type="button" class="text-button" data-mode="adventure">Pular história</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="board-view" aria-labelledby="game-title" hidden>
+      <div class="game-heading">
+        <div>
+          <p class="eyebrow" id="mode-label"></p>
+          <h1 id="game-title" tabindex="-1"></h1>
+        </div>
+        <button type="button" class="button outline" id="game-rules">Regras</button>
+      </div>
+      <p id="game-intro"></p>
+      <dl class="stats" aria-label="Estatísticas da partida">
+        <div><dt>Travessias</dt><dd id="moves">0</dd></div>
+        <div><dt>Tentativas</dt><dd id="attempts">1</dd></div>
+        <div id="time-stat"><dt>Tempo</dt><dd id="timer">0:00</dd></div>
+      </dl>
+      <div class="terrain" aria-label="Tabuleiro do rio">
+        <section class="bank" aria-labelledby="left-title">
+          <h2 id="left-title">Margem oeste</h2>
+          <div class="bank-tokens" id="left-bank"></div>
+        </section>
+        <div class="river-track">
+          <div class="boat-position" id="boat" role="img" aria-label="Pastor no bote">
+            <div class="boat-crew">
+              <img src="assets/shepherd.webp" width="74" height="74" alt="">
+              <img id="boat-cargo" width="58" height="58" alt="" hidden>
+            </div>
+            <div class="boat-shape"></div>
+            <span class="boat-label">Pastor</span>
+          </div>
+        </div>
+        <section class="bank" aria-labelledby="right-title">
+          <h2 id="right-title">Margem leste</h2>
+          <div class="bank-tokens" id="right-bank"></div>
+        </section>
+      </div>
+      <div class="game-controls">
+        <p id="game-status" role="status" aria-live="polite" aria-atomic="true"></p>
+        <div class="button-row game-actions">
+          <button type="button" class="button gold" id="cross">Atravessar sozinho</button>
+          <button type="button" class="button outline" id="undo">Desfazer</button>
+          <button type="button" class="button outline" id="hint">Dica</button>
+          <button type="button" class="button outline" id="restart">Recomeçar</button>
+        </div>
+      </div>
+      <section class="result panel" id="result-panel" aria-labelledby="result-title" hidden>
+        <div>
+          <p class="eyebrow">Travessia concluída</p>
+          <h2 id="result-title" tabindex="-1">Todos do outro lado!</h2>
+          <p id="result-summary"></p>
+        </div>
+        <form id="save-score">
+          <label for="nickname">Nome no placar</label>
+          <div class="button-row">
+            <input id="nickname" name="nickname" type="text" maxlength="32" placeholder="Seu nome ou apelido" autocomplete="nickname" required>
+            <button type="submit" class="button gold">Salvar resultado</button>
+          </div>
+        </form>
+        <p id="save-status" role="status"></p>
+        <div class="button-row">
+          <button type="button" class="button outline" id="share">Compartilhar resultado</button>
+          <button type="button" class="text-button" data-view="ranking">Ver classificação</button>
+        </div>
+        <p id="share-status" class="muted" role="status" hidden></p>
       </section>
     </section>
-    <div class="controls">
-      <div class="actions">
-        <button type="button" class="control primary" id="cross">Atravessar sozinho</button>
-        <button type="button" class="control" id="undo" disabled>Desfazer</button>
-        <button type="button" class="control" id="reset">Recomeçar</button>
+
+    <section id="ranking" aria-labelledby="ranking-title" hidden>
+      <div class="view-heading">
+        <p class="eyebrow">Melhores travessias</p>
+        <h1 id="ranking-title" tabindex="-1">Classificação</h1>
       </div>
-      <p id="status" role="status" aria-live="polite">Escolha quem vai no bote com o pastor.</p>
-    </div>
-    <section class="result" id="result" aria-label="Resultado da partida" hidden>
-      <dl>
-        <div><dt>Tempo de resolução</dt><dd id="elapsed"></dd></div>
-        <div><dt>Tentativas</dt><dd id="attempts"></dd></div>
-      </dl>
-    </section>
-    <details>
-      <summary>Como jogar</summary>
-      <p>O pastor pode atravessar sozinho ou levar um passageiro. Clique no passageiro para selecioná-lo e depois em Atravessar. Clique nele de novo para desmarcar.</p>
-    </details>
-    <section class="ranking" aria-labelledby="ranking-heading">
-      <h2 id="ranking-heading">Quadro de classificação</h2>
-      <p>Melhor tempo por jogador. Menos tentativas desempata.</p>
-      <p id="ranking-note" role="status"></p>
-      <button type="button" class="control" id="retry" hidden>Tentar salvar novamente</button>
-      <table id="ranking-table" hidden>
-        <thead><tr><th scope="col">Pos.</th><th scope="col">Jogador</th><th scope="col">Tempo</th><th scope="col">Tentativas</th></tr></thead>
-        <tbody id="ranking-body"></tbody>
-      </table>
+      <div class="ranking-panel panel">
+        <div class="rank-heading">
+          <div>
+            <h2>Placar deste navegador</h2>
+            <p class="muted">Melhor tempo por apelido. Em caso de empate, contam tentativas e travessias.</p>
+          </div>
+          <div>
+            <label for="ranking-mode">Modo</label>
+            <select id="ranking-mode">
+              <option value="adventure">Aventura</option>
+              <option value="race">Contra o tempo</option>
+              <option value="daily">Desafio diário de hoje</option>
+            </select>
+          </div>
+        </div>
+        <div id="ranking-empty" class="rank-empty" hidden>
+          <img src="assets/sheep.webp" alt="" width="78" height="78">
+          <p>Ainda não há resultados neste modo.</p>
+          <button type="button" class="button gold" id="rank-play">Jogar agora</button>
+        </div>
+        <table id="ranking-table" hidden>
+          <caption class="sr-only">Melhores resultados no modo selecionado</caption>
+          <thead><tr><th scope="col">Pos.</th><th scope="col">Jogador</th><th scope="col">Tempo</th><th scope="col">Tentativas</th></tr></thead>
+          <tbody id="ranking-body"></tbody>
+        </table>
+      </div>
     </section>
   </main>
-  <script>
-    const items = [
-      { name: "Lobo", icon: "🐺", withName: "o lobo" },
-      { name: "Ovelha", icon: "🐑", withName: "a ovelha" },
-      { name: "Capim", icon: "🌿", withName: "o capim" }
-    ];
 
-    const banks = [document.querySelector("#start-bank"), document.querySelector("#end-bank")];
-    const boat = document.querySelector("#boat");
-    const passenger = document.querySelector("#passenger");
-    const count = document.querySelector("#count");
-    const status = document.querySelector("#status");
-    const cross = document.querySelector("#cross");
-    const undo = document.querySelector("#undo");
-    const reset = document.querySelector("#reset");
-    const result = document.querySelector("#result");
-    const elapsed = document.querySelector("#elapsed");
-    const attempts = document.querySelector("#attempts");
-    const form = document.querySelector("#player-form");
-    const playerInput = document.querySelector("#player");
-    const start = document.querySelector("#start");
-    const boardTable = document.querySelector("#ranking-table");
-    const rankingBody = document.querySelector("#ranking-body");
-    const rankingNote = document.querySelector("#ranking-note");
-    const retry = document.querySelector("#retry");
-    const scoreEndpoint = document.querySelector('meta[name="score-endpoint"]').content;
-    const storageKey = "enigma-do-rio-scores-v1";
-    const history = [];
-    const startingState = { side: 0, positions: [0, 0, 0] };
-    let state = startingState;
-    let selected = null;
-    let player = "";
-    let startedAt = 0;
-    let previousAttempts = 0;
-    let attemptInProgress = false;
-    let scores = [];
-    let pendingScore = null;
-    let saving = false;
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="dialog-heading"><h2 id="settings-title">Configurações</h2><form method="dialog"><button class="icon-button" aria-label="Fechar configurações">×</button></form></div>
+    <label class="option"><span><strong>Sons do jogo</strong><small>Toques suaves nos eventos da travessia.</small></span><input type="checkbox" id="sound-option" role="switch"></label>
+    <label class="option"><span><strong>Reduzir movimento</strong><small>Reduz balanços, deslocamentos e transições.</small></span><input type="checkbox" id="motion-option" role="switch"></label>
+    <label class="option"><span><strong>Aumentar contraste</strong><small>Destaca textos, bordas e estados do tabuleiro.</small></span><input type="checkbox" id="contrast-option" role="switch"></label>
+  </dialog>
 
-    const tokens = items.map(({ name, icon }, index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "token";
-      const emoji = document.createElement("span");
-      emoji.className = "emoji";
-      emoji.setAttribute("aria-hidden", "true");
-      emoji.textContent = icon;
-      button.append(emoji, name);
-      button.addEventListener("click", () => {
-        selected = selected === index ? null : index;
-        render();
-      });
-      return button;
-    });
-
-    function getOutcome() {
-      const [wolf, sheep, grass] = state.positions;
-      if (sheep !== state.side && sheep === wolf) return { loss: "O lobo ficou sozinho com a ovelha." };
-      if (sheep !== state.side && sheep === grass) return { loss: "A ovelha ficou sozinha com o capim." };
-      return { won: state.side === 1 && state.positions.every(side => side === 1) };
-    }
-
-    function formatTime(milliseconds) {
-      const tenths = Math.floor(milliseconds / 100);
-      const minutes = Math.floor(tenths / 600);
-      const seconds = String(Math.floor(tenths / 10) % 60).padStart(2, "0");
-      return minutes + ":" + seconds + "," + tenths % 10;
-    }
-
-    function compareScores(first, second) {
-      return first.milliseconds - second.milliseconds || first.attempts - second.attempts;
-    }
-
-    function readScores() {
-      try {
-        const stored = JSON.parse(localStorage.getItem(storageKey));
-        if (Array.isArray(stored)) return stored.filter(validScore);
-      } catch {
-        // The game still works when browser storage is unavailable.
-      }
-      return scores;
-    }
-
-    function validScore(score) {
-      return score && typeof score.name === "string" && Number.isInteger(score.milliseconds) &&
-        score.milliseconds >= 0 && Number.isInteger(score.attempts) && score.attempts > 0;
-    }
-
-    function renderRanking() {
-      rankingBody.replaceChildren();
-      const ordered = [...scores].sort((a, b) => compareScores(a, b) || a.name.localeCompare(b.name, "pt-BR"));
-      ordered.forEach((score, index) => {
-        const row = document.createElement("tr");
-        for (const value of [index + 1, score.name, formatTime(score.milliseconds), score.attempts]) {
-          const cell = document.createElement("td");
-          cell.textContent = value;
-          row.append(cell);
-        }
-        rankingBody.append(row);
-      });
-      boardTable.hidden = !ordered.length;
-      if (!pendingScore) rankingNote.textContent = ordered.length ? "" : "Nenhuma partida concluída ainda.";
-    }
-
-    async function saveScore(score) {
-      if (!scoreEndpoint) {
-        const playerKey = score.name.toLocaleLowerCase("pt-BR");
-        scores = readScores();
-        const index = scores.findIndex(entry => entry.name.toLocaleLowerCase("pt-BR") === playerKey);
-        if (index === -1) scores.push(score);
-        else if (compareScores(score, scores[index]) < 0) scores[index] = score;
-        renderRanking();
-        try {
-          localStorage.setItem(storageKey, JSON.stringify(scores));
-        } catch {
-          rankingNote.textContent = "O navegador só conseguiu guardar o placar enquanto esta página estiver aberta.";
-        }
-        return;
-      }
-
-      pendingScore = score;
-      saving = true;
-      start.disabled = true;
-      reset.disabled = true;
-      retry.hidden = true;
-      rankingNote.textContent = "Salvando resultado…";
-      try {
-        const response = await fetch(scoreEndpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(score),
-          signal: AbortSignal.timeout(5000)
-        });
-        if (!response.ok) throw new Error("Falha ao salvar");
-        scores = (await response.json()).filter(validScore);
-        pendingScore = null;
-        renderRanking();
-      } catch {
-        rankingNote.textContent = "O placar está indisponível. Você pode tentar salvar novamente.";
-        retry.hidden = false;
-      } finally {
-        saving = false;
-        start.disabled = false;
-        reset.disabled = false;
-      }
-    }
-
-    function finishMatch() {
-      const score = { name: player, milliseconds: Math.floor(performance.now() - startedAt), attempts: previousAttempts + 1 };
-      elapsed.textContent = formatTime(score.milliseconds);
-      attempts.textContent = score.attempts;
-      saveScore(score);
-    }
-
-    function render() {
-      const { loss, won } = getOutcome();
-      const halted = !player || Boolean(loss || won);
-      tokens.forEach((token, index) => {
-        const side = state.positions[index];
-        if (token.parentElement !== banks[side]) banks[side].append(token);
-        token.disabled = halted || side !== state.side;
-        token.setAttribute("aria-pressed", String(index === selected));
-      });
-
-      boat.dataset.side = state.side;
-      const shore = state.side === 0 ? "na margem inicial" : "na outra margem";
-      const companion = selected === null ? "" : " e " + items[selected].withName;
-      boat.setAttribute("aria-label", "Bote com o pastor" + companion + ", " + shore);
-      passenger.textContent = selected === null ? "" : items[selected].icon;
-      count.textContent = history.length === 1 ? "1 travessia" : history.length + " travessias";
-
-      cross.disabled = halted;
-      cross.textContent = selected === null ? "Atravessar sozinho" : "Levar " + items[selected].withName;
-      undo.disabled = won || history.length === 0;
-      reset.disabled = !player || saving;
-      reset.textContent = won ? "Nova partida" : "Recomeçar";
-      status.dataset.state = loss ? "lost" : won ? "won" : "playing";
-      result.hidden = !won;
-      if (!player) {
-        status.textContent = "Digite seu nome para começar.";
-      } else if (loss) {
-        status.textContent = loss + " Desfaça a última travessia para tentar de novo.";
-      } else if (won) {
-        status.textContent = "Você conseguiu! Tempo de resolução: " + elapsed.textContent + ". Tentativas: " + attempts.textContent + ".";
-      } else if (selected !== null) {
-        status.textContent = items[selected].name + " a bordo.";
-      } else {
-        status.textContent = history.length ? "O pastor está " + shore + "." : "Escolha quem vai no bote com o pastor.";
-      }
-    }
-
-    cross.addEventListener("click", () => {
-      attemptInProgress = true;
-      history.push(state);
-      const side = 1 - state.side;
-      const positions = state.positions.map((position, index) => index === selected ? side : position);
-      state = { side, positions };
-      selected = null;
-      const { loss, won } = getOutcome();
-      if (loss) {
-        previousAttempts += 1;
-        attemptInProgress = false;
-      }
-      if (won) finishMatch();
-      render();
-      if (cross.disabled) (won ? reset : undo).focus();
-    });
-
-    undo.addEventListener("click", () => {
-      state = history.pop();
-      selected = null;
-      render();
-      cross.focus();
-    });
-
-    reset.addEventListener("click", () => {
-      if (getOutcome().won) {
-        beginMatch();
-      } else if (attemptInProgress) {
-        previousAttempts += 1;
-      }
-      attemptInProgress = false;
-      history.length = 0;
-      state = startingState;
-      selected = null;
-      render();
-      cross.focus();
-    });
-
-    function beginMatch() {
-      startedAt = performance.now();
-      previousAttempts = 0;
-      attemptInProgress = false;
-      history.length = 0;
-      state = startingState;
-      selected = null;
-    }
-
-    playerInput.addEventListener("input", () => playerInput.setCustomValidity(""));
-    form.addEventListener("submit", event => {
-      event.preventDefault();
-      const name = playerInput.value.normalize("NFC").trim().replace(/\s+/g, " ");
-      if (!name || name.length > 32) {
-        playerInput.setCustomValidity("Informe um nome de 1 a 32 caracteres.");
-        playerInput.reportValidity();
-        return;
-      }
-      player = name;
-      beginMatch();
-      render();
-      cross.focus();
-    });
-    retry.addEventListener("click", () => saveScore(pendingScore));
-
-    if (scoreEndpoint) {
-      document.querySelector("#player-note").textContent = "O nome e o resultado aparecem no placar compartilhado.";
-      rankingNote.textContent = "Carregando classificação…";
-      fetch(scoreEndpoint, { signal: AbortSignal.timeout(5000) }).then(response => {
-        if (!response.ok) throw new Error("Falha ao carregar");
-        return response.json();
-      }).then(entries => {
-        if (!saving && !pendingScore) {
-          scores = entries.filter(validScore);
-          renderRanking();
-        }
-      }).catch(() => {
-        if (!saving && !pendingScore) rankingNote.textContent = "O placar está indisponível no momento.";
-      });
-    } else {
-      scores = readScores();
-      renderRanking();
-      window.addEventListener("storage", event => {
-        if (event.key === storageKey) {
-          scores = readScores();
-          renderRanking();
-        }
-      });
-    }
-    render();
-  </script>
+  <dialog id="help" aria-labelledby="help-title">
+    <div class="dialog-heading"><h2 id="help-title">Como atravessar</h2><form method="dialog"><button class="icon-button" aria-label="Fechar instruções">×</button></form></div>
+    <p>O pastor conduz o bote e pode levar um passageiro por vez. O lobo come a ovelha e a ovelha come o capim quando o pastor está na outra margem.</p>
+    <ol>
+      <li>Escolha um passageiro da margem do pastor. Se quiser ir sozinho, deixe o lugar vazio.</li>
+      <li>Use <strong>Atravessar</strong> para mover o bote. Selecione o mesmo passageiro novamente para desmarcá-lo.</li>
+      <li>Leve todos à margem indicada. No modo Aventura, você pode pedir dicas e desfazer jogadas.</li>
+    </ol>
+    <p class="keyboard-help"><strong>Teclado</strong> <kbd>1</kbd> lobo, <kbd>2</kbd> ovelha, <kbd>3</kbd> capim, <kbd>Enter</kbd> no botão de travessia e <kbd>Esc</kbd> para fechar janelas. Use <kbd>Tab</kbd> para acessar todos os controles.</p>
+  </dialog>
+  <noscript><p class="shell noscript">Ative o JavaScript para jogar O Enigma do Rio.</p></noscript>
 </body>
 </html>
